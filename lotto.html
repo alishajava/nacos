@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로또 번호 뽑기</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 16px;
+    box-sizing: border-box;
+    font-family: system-ui, sans-serif;
+    background: #f4f5f7;
+    color: #222;
+  }
+  h1 { margin: 0; font-size: 1.6rem; }
+  #balls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+  }
+  .ball {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  }
+  button {
+    padding: 12px 32px;
+    font-size: 1.1rem;
+    border: 0;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover { background: #1d4ed8; }
+</style>
+</head>
+<body>
+  <h1>로또 번호 뽑기</h1>
+  <div id="balls" aria-live="polite"></div>
+  <button id="draw" type="button">번호 뽑기</button>
+
+<script>
+  function drawNumbers() {
+    const pool = Array.from({ length: 45 }, (_, i) => i + 1);
+    // 뽑은 번호는 앞쪽으로 옮겨 다시 뽑히지 않게 한다.
+    for (let i = 0; i < 6; i++) {
+      const j = i + Math.floor(Math.random() * (pool.length - i));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 6).sort((a, b) => a - b);
+  }
+
+  // 번호 구간별 공 색상: 1~10, 11~20, 21~30, 31~40, 41~45
+  const colors = ['#f2b200', '#2f7ed8', '#e0484d', '#8a8f98', '#5aa02c'];
+
+  document.getElementById('draw').addEventListener('click', () => {
+    const balls = drawNumbers().map(n => {
+      const el = document.createElement('div');
+      el.className = 'ball';
+      el.style.background = colors[Math.floor((n - 1) / 10)];
+      el.textContent = n;
+      return el;
+    });
+    document.getElementById('balls').replaceChildren(...balls);
+  });
+</script>
+</body>
+</html>
