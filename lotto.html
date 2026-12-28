@@ -48,37 +48,88 @@
     cursor: pointer;
   }
   button:hover { background: #1d4ed8; }
+  .item { text-align: center; font-size: .8rem; color: #555; }
+  .item .ball { margin-bottom: 4px; }
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .note { margin: 0; max-width: 30em; text-align: center; font-size: .85rem; color: #555; }
 </style>
 </head>
 <body>
   <h1>로또 번호 뽑기</h1>
   <div id="balls" aria-live="polite"></div>
+  <fieldset>
+    <label><input type="radio" name="mode" value="random" checked> 완전 무작위</label>
+    <label><input type="radio" name="mode" value="hot"> 자주 나온 번호 위주</label>
+    <label><input type="radio" name="mode" value="cold"> 적게 나온 번호 위주</label>
+  </fieldset>
   <button id="draw" type="button">번호 뽑기</button>
+  <p class="note" id="note"></p>
 
 <script>
-  function drawNumbers() {
-    const pool = Array.from({ length: 45 }, (_, i) => i + 1);
-    // 뽑은 번호는 앞쪽으로 옮겨 다시 뽑히지 않게 한다.
-    for (let i = 0; i < 6; i++) {
-      const j = i + Math.floor(Math.random() * (pool.length - i));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
+  // 역대 당첨 번호 집계(보너스 번호 제외). counts[0]은 1번이 나온 횟수.
+  const HISTORY = {
+    lastRound: 1256,
+    lastDate: '2026-12-26',
+    counts: [
+      172, 158, 172, 165, 155, 167, 171, 159, 139, 164,
+      169, 181, 184, 175, 171, 175, 171, 183, 173, 173,
+      169, 148, 154, 170, 155, 166, 184, 161, 157, 158,
+      172, 148, 177, 188, 164, 167, 174, 175, 169, 176,
+      153, 161, 168, 167, 178,
+    ],
+  };
+
+  // 가장 많이(적게) 나온 번호가 반대쪽 끝 번호보다 5배 잘 뽑히도록 가중치를 준다.
+  function weightOf(n, mode) {
+    if (mode === 'random') return 1;
+    const min = Math.min(...HISTORY.counts);
+    const max = Math.max(...HISTORY.counts);
+    const ratio = (HISTORY.counts[n - 1] - min) / (max - min || 1);
+    return 1 + 4 * (mode === 'hot' ? ratio : 1 - ratio);
+  }
+
+  function drawNumbers(mode) {
+    const pool = Array.from({ length: 45 }, (_, i) => ({ n: i + 1, w: weightOf(i + 1, mode) }));
+    const picked = [];
+    while (picked.length < 6) {
+      let r = Math.random() * pool.reduce((sum, x) => sum + x.w, 0);
+      let i = 0;
+      while (i < pool.length - 1 && r >= pool[i].w) r -= pool[i++].w;
+      // 뽑은 번호는 빼서 다시 뽑히지 않게 한다.
+      picked.push(pool.splice(i, 1)[0].n);
     }
-    return pool.slice(0, 6).sort((a, b) => a - b);
+    return picked.sort((a, b) => a - b);
   }
 
   // 번호 구간별 공 색상: 1~10, 11~20, 21~30, 31~40, 41~45
   const colors = ['#f2b200', '#2f7ed8', '#e0484d', '#8a8f98', '#5aa02c'];
 
   document.getElementById('draw').addEventListener('click', () => {
-    const balls = drawNumbers().map(n => {
+    const mode = document.querySelector('input[name=mode]:checked').value;
+    const balls = drawNumbers(mode).map(n => {
       const el = document.createElement('div');
       el.className = 'ball';
       el.style.background = colors[Math.floor((n - 1) / 10)];
       el.textContent = n;
-      return el;
+      const item = document.createElement('div');
+      item.className = 'item';
+      item.append(el, `${HISTORY.counts[n - 1]}회`);
+      return item;
     });
     document.getElementById('balls').replaceChildren(...balls);
   });
+
+  document.getElementById('note').textContent =
+    `공 아래 숫자는 1~${HISTORY.lastRound}회(${HISTORY.lastDate}) 추첨에서 나온 횟수입니다. ` +
+    '추첨은 매번 독립적이라 과거 기록을 참고해도 당첨 확률은 높아지지 않습니다.';
 </script>
 </body>
 </html>
